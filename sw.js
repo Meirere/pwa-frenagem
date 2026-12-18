@@ -1,17 +1,18 @@
 
 /* ==========================================
    SERVICE WORKER - FRENAGEM
-   VERSÃO 7
+   VERSÃO 8
    ========================================== */
 
-const CACHE_NAME = 'laudo-cache-v7';
+const CACHE_NAME = 'laudo-cache-v8';
 
 const urlsToCache = [
   './',
   './index.html',
   './manifest.json',
   './icon.png',
-  './jspdf.min.js'
+  './jspdf.min.js',
+  './formula_frenagem.png'
 ];
 
 /* ==========================================
@@ -94,7 +95,7 @@ self.addEventListener('fetch', event => {
       if (request.mode === 'navigate') {
 
         const pagina = await cache.match(
-          new URL('./index.html', self.registration.scope)
+          new URL('./index.html', self.registration.scope).href
         );
 
         if (pagina) {
