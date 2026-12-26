@@ -1,10 +1,10 @@
 
 /* ==========================================
    SERVICE WORKER - FRENAGEM
-   VERSÃO 9
+   VERSÃO 10
    ========================================== */
 
-const CACHE_NAME = 'laudo-cache-v9';
+const CACHE_NAME = 'laudo-cache-v10';
 
 const urlsToCache = [
   './',
