@@ -361,7 +361,7 @@ function gerarPDF() {
     doc.setFont("helvetica", "normal");
     doc.setFontSize(10);
     const linhas = doc.splitTextToSize(texto, 180);
-    doc.text(linhas, 15, y);
+    doc.text(linhas, 15, y,{align: "justify",maxWidth: 180});
     y += linhas.length * 5 + 4;
   }
 
@@ -525,6 +525,11 @@ function gerarPDF() {
 
   paragrafo(
   "Referência: JCGM 101:2008, item 5.3.3, e VIM (JCGM 200:2012), itens 2.36 e 2.37."
+  );
+  titulo("7. Fundamentação bibliográfica");
+
+  paragrafo(
+  "O desenvolvimento desta ferramenta fundamentou-se nos estudos de mecânica clássica, reconstrução de colisões veiculares e tratamento de incertezas, tendo como referências as obras Reconstrução de colisões veiculares, de Wilson Toresan Junior e Nortthon Didyk (2ª ed., 2026); Fundamentos da teoria de erros, de José Henrique Vuolo (2ª ed., 1996); Dinâmica clássica de partículas e sistemas, de Stephen T. Thornton e Jerry B. Marion (2011); e Fundamentos de física, volume 1: Mecânica, de David Halliday, Robert Resnick e Jearl Walker (2006)."
   );
 
   doc.save("relatorio_velocidade_frenagem.pdf");
