@@ -158,7 +158,7 @@ footer {
   </main>
 
 <footer>
-  © Perito Meirere
+  © CTP
 </footer>
 
 
@@ -173,6 +173,24 @@ window.onload = function () {
     atualizarCamposFator();
     atualizarCamposTopografia();
 };
+
+let ultimaSimulacao = null;
+
+function invalidarSimulacao() {
+  ultimaSimulacao = null;
+  document.getElementById("resultado").innerHTML = "";
+  const canvas = document.getElementById("histograma");
+  canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
+}
+
+function aoAlterarParametro(evento) {
+  if (evento.target.matches("main input, main select")) {
+    invalidarSimulacao();
+  }
+}
+
+document.addEventListener("input", aoAlterarParametro);
+document.addEventListener("change", aoAlterarParametro);
 
 function valor(id) {
   return parseFloat(document.getElementById(id).value);
@@ -295,74 +313,10 @@ function sortearAnguloTopografia() {
 
 function gerarPDF() {
 
-  const tipoMarca = document.getElementById("tipoMarca").value;
-  const tipoFator = document.getElementById("tipoFator").value;
-  const tipoTopografia = document.getElementById("tipoTopografia").value;
+  const calculo = calcular(true);
+  if (!calculo) return;
 
-  const params = {
-    tipoMarca: tipoMarca,
-    tipoFator: tipoFator,
-    tipoTopografia: tipoTopografia,
-
-    latitudeGraus: valor("latitude"),
-
-    marca: document.getElementById("marca") ? valor("marca") : null,
-    desvioMarca: document.getElementById("desvioMarca") ? valor("desvioMarca") : null,
-    marcaMin: document.getElementById("marcaMin") ? valor("marcaMin") : null,
-    marcaMax: document.getElementById("marcaMax") ? valor("marcaMax") : null,
-
-    mi: document.getElementById("mi") ? valor("mi") : null,
-    desvioMi: document.getElementById("desvioMi") ? valor("desvioMi") : null,
-    miMin: document.getElementById("miMin") ? valor("miMin") : null,
-    miMax: document.getElementById("miMax") ? valor("miMax") : null,
-
-    anguloVia: document.getElementById("anguloVia") ? valor("anguloVia") : 0
-  };
-
-  let algSigMarca;
-  let algSigMi;
-
-  if (tipoMarca === "normal") {
-    algSigMarca = contarAlgarismosSignificativos(textoValor("marca"));
-  } else {
-    algSigMarca = Math.min(
-      contarAlgarismosSignificativos(textoValor("marcaMin")),
-      contarAlgarismosSignificativos(textoValor("marcaMax"))
-    );
-  }
-
-  if (tipoFator === "normal") {
-    algSigMi = contarAlgarismosSignificativos(textoValor("mi"));
-  } else {
-    algSigMi = Math.min(
-      contarAlgarismosSignificativos(textoValor("miMin")),
-      contarAlgarismosSignificativos(textoValor("miMax"))
-    );
-  }
-
-  const algSigResultado = Math.min(algSigMarca, algSigMi);
-
-  if (isNaN(params.latitudeGraus)) {
-    alert("Preencha corretamente a latitude.");
-    return;
-  }
-
-  if (params.tipoMarca === "normal" && params.desvioMarca > params.marca) {
-    alert("Valor inválido: o desvio padrão da marca de frenagem não pode ser maior que o comprimento informado.");
-    return;
-  }
-
-  if (params.tipoFator === "normal" && params.desvioMi > params.mi) {
-    alert("Valor inválido: o desvio padrão do fator de arrasto não pode ser maior que o fator de arrasto médio informado.");
-    return;
-  }
-
-  const r = velocidadeMonteCarlo(params);
-
-  if (!r) {
-    alert("Não foi possível calcular. Verifique os dados informados.");
-    return;
-  }
+  const { params, algSigResultado, r } = calculo;
 
   const mediaSig = arredondarSig(r.velocidadeMaisProvavelKmh, algSigResultado);
 
@@ -510,42 +464,30 @@ function gerarPDF() {
   linhaCampo("Latitude considerada:", `${params.latitudeGraus.toFixed(6)}°`);
   linhaCampo("Aceleração da gravidade:", `${r.gravidadeLocalMs2.toFixed(6)} m/s²`);
   linhaCampo("Número de simulações:", "15.000");
+  linhaCampo("Simulações válidas:", r.simulacoesValidas);
   linhaCampo("Menor número de algarismos significativos informado:", algSigResultado);
 
   y += 4;
 
   titulo("3. Resultados");
 
-  linhaCampo("Velocidade mais provável:", `${r.velocidadeMaisProvavelKmh.toFixed(2)} km/h`);
-  linhaCampo("Desvio padrão:", `${r.desvioPadraoKmh.toFixed(2)} km/h`);
-  linhaCampo(
-    "Faixa contendo 95% das velocidades simuladas:",
-    `${r.intervalo95Kmh[0].toFixed(2)} km/h a ${r.intervalo95Kmh[1].toFixed(2)} km/h`
-  );
+  linhaCampo("Velocidade estimada:", `${r.velocidadeMaisProvavelKmh.toFixed(2)} km/h`);
+  linhaCampo("Incerteza-padrão da velocidade:", `${r.desvioPadraoKmh.toFixed(2)} km/h`);
+  linhaCampo("Intervalo de abrangência de 95%:", `${r.intervalo95Kmh[0].toFixed(2)} km/h a ${r.intervalo95Kmh[1].toFixed(2)} km/h`);
 
   y += 4;
 
   titulo(`4. Resultado arredondado para ${algSigResultado} algarismos significativos`);
 
-  linhaCampo("Velocidade mais provável:", `${mediaSig} km/h`);
-  linhaCampo("Desvio padrão:", `${desvioSig} km/h`);
-  linhaCampo(
-    "Faixa contendo dois desvios padrões (95%) das velocidades simuladas:",
-    `${vMinSig} km/h a ${vMaxSig} km/h`
-  );
+  linhaCampo("Velocidade estimada:", `${mediaSig} km/h`);
+  linhaCampo("Incerteza-padrão da velocidade:", `${desvioSig} km/h`);
+  linhaCampo("Intervalo de abrangência de 95%:", `${vMinSig} km/h a ${vMaxSig} km/h`);
 
   y += 4;
 
   const canvas = document.getElementById("histograma");
 
   if (canvas) {
-    desenharHistograma(
-      r.velocidades,
-      r.velocidadeMaisProvavelMs,
-      r.intervalo95Ms[0],
-      r.intervalo95Ms[1]
-    );
-
     verificarPagina(100);
     const imagemHistograma = canvas.toDataURL("image/png");
     doc.addImage(imagemHistograma, "PNG", 15, y, 180, 90);
@@ -555,21 +497,34 @@ function gerarPDF() {
   titulo("5. Percentis escolhidos");
 
   paragrafo(
-    "Foram adotados os percentis 2,5% e 97,5%, delimitando a faixa central correspondente a aproximadamente 95% das velocidades simuladas. Assim, cerca de 5% das simulações permaneceram fora desse intervalo."
+  "Foram adotados os percentis 2,5% e 97,5%, delimitando a faixa central correspondente a aproximadamente 95% das velocidades simuladas válidas. Assim, cerca de 5% das simulações válidas permaneceram fora desse intervalo."
   );
 
   titulo("6. Observação");
 
   paragrafo(
-    "Os resultados obtidos apresentam distribuição aproximadamente normal. Portanto, o valor mais provável foi adotado como o valor médio das velocidades simuladas, enquanto os limites inferior e superior representam os percentis selecionados da distribuição."
+  "A velocidade estimada corresponde à média aritmética das velocidades simuladas válidas. Os limites inferior e superior do intervalo de abrangência* de 95% correspondem, respectivamente, aos percentis 2,5 e 97,5 dessa distribuição."
   );
 
+  
   paragrafo(
     "Os resultados dependem diretamente das hipóteses adotadas e dos parâmetros inseridos pelo usuário, especialmente do fator de arrasto e do comprimento da marca de frenagem. Cabe ao usuário do aplicativo a responsabilidade pela correta inserção dos dados, bem como pela avaliação da adequação do modelo físico ao caso concreto."
   );
 
   paragrafo(
     "O presente relatório constitui ferramenta de apoio ao cálculo pericial e não substitui a análise técnico-pericial completa do evento."
+  );
+
+  paragrafo(
+  "A interpretação do resultado como velocidade inicial pressupõe que o veículo tenha atingido velocidade nula ao final do trecho analisado. Caso contrário, o resultado corresponde à velocidade equivalente à redução da energia cinética nesse trecho."
+  );
+
+  paragrafo(
+  "* O intervalo de abrangência é uma faixa de valores atribuíveis ao mensurando, associada a uma probabilidade de abrangência especificada. Neste relatório, essa probabilidade é de aproximadamente 95%, consideradas as hipóteses do modelo e as distribuições atribuídas às grandezas de entrada."
+  );
+
+  paragrafo(
+  "Referência: JCGM 101:2008, item 5.3.3, e VIM (JCGM 200:2012), itens 2.36 e 2.37."
   );
 
   doc.save("relatorio_velocidade_frenagem.pdf");
@@ -795,7 +750,7 @@ linhaVertical(
 
 
 
-function calcular() {
+function calcular(reutilizar = false) {
 
   const tipoMarca = document.getElementById("tipoMarca").value;
   const tipoFator = document.getElementById("tipoFator").value;
@@ -821,6 +776,11 @@ function calcular() {
     anguloVia: document.getElementById("anguloVia") ? valor("anguloVia") : 0
   };
 
+  const chave = JSON.stringify(params);
+  if (!reutilizar || !ultimaSimulacao || ultimaSimulacao.chave !== chave) {
+    invalidarSimulacao();
+  }
+
   let algSigMarca;
   let algSigMi;
 
@@ -844,14 +804,14 @@ function calcular() {
 
   const algSigResultado = Math.min(algSigMarca, algSigMi);
 
-  if (isNaN(params.latitudeGraus)) {
+  if (!Number.isFinite(params.latitudeGraus)) {
     document.getElementById("resultado").innerHTML =
       "<p>Preencha corretamente a latitude.</p>";
     return;
   }
 
   if (tipoMarca === "normal") {
-    if (isNaN(params.marca) || isNaN(params.desvioMarca) || params.desvioMarca < 0) {
+    if (!Number.isFinite(params.marca) || !Number.isFinite(params.desvioMarca) || params.desvioMarca < 0) {
       document.getElementById("resultado").innerHTML =
         "<p>Preencha corretamente o comprimento da marca e seu desvio padrão.</p>";
       return;
@@ -865,8 +825,8 @@ function calcular() {
 
   if (tipoMarca === "uniforme") {
     if (
-      isNaN(params.marcaMin) ||
-      isNaN(params.marcaMax) ||
+      !Number.isFinite(params.marcaMin) ||
+      !Number.isFinite(params.marcaMax) ||
       params.marcaMin < 0 ||
       params.marcaMax <= params.marcaMin
     ) {
@@ -877,7 +837,7 @@ function calcular() {
   }
 
   if (tipoFator === "normal") {
-    if (isNaN(params.mi) || isNaN(params.desvioMi) || params.mi < 0 || params.desvioMi < 0) {
+    if (!Number.isFinite(params.mi) || !Number.isFinite(params.desvioMi) || params.mi < 0 || params.desvioMi < 0) {
       document.getElementById("resultado").innerHTML =
         "<p>Preencha corretamente o fator de arrasto e seu desvio padrão.</p>";
       return;
@@ -891,8 +851,8 @@ function calcular() {
 
   if (tipoFator === "uniforme") {
     if (
-      isNaN(params.miMin) ||
-      isNaN(params.miMax) ||
+      !Number.isFinite(params.miMin) ||
+      !Number.isFinite(params.miMax) ||
       params.miMin < 0 ||
       params.miMax <= params.miMin
     ) {
@@ -903,20 +863,28 @@ function calcular() {
   }
 
   if (tipoTopografia !== "plana") {
-    if (isNaN(params.anguloVia) || params.anguloVia < 0) {
+    if (!Number.isFinite(params.anguloVia) || params.anguloVia < 0) {
       document.getElementById("resultado").innerHTML =
         "<p>Preencha corretamente a inclinação média da via.</p>";
       return;
     }
   }
 
-  const r = velocidadeMonteCarlo(params);
+  const r = ultimaSimulacao
+    ? ultimaSimulacao.r
+    : velocidadeMonteCarlo(params);
 
-  if (!r) {
+  if (!r || r.simulacoesValidas < 2 ||
+      !Number.isFinite(r.velocidadeMaisProvavelKmh) ||
+      !Number.isFinite(r.desvioPadraoKmh) ||
+      !r.intervalo95Kmh.every(Number.isFinite)) {
+    invalidarSimulacao();
     document.getElementById("resultado").innerHTML =
       "<p>Não foi possível calcular. Verifique os parâmetros informados.</p>";
     return;
   }
+
+  ultimaSimulacao = { chave, r };
 
 const mediaSig = arredondarSig(r.velocidadeMaisProvavelKmh, algSigResultado);
 
@@ -930,9 +898,9 @@ const vMaxSig = r.intervalo95Kmh[1].toFixed(casas);
 
 let html = `
   <h3>Resultado por Monte Carlo</h3>
-  <p><strong>Velocidade mais provável:</strong> ${r.velocidadeMaisProvavelKmh.toFixed(2)} km/h</p>
-  <p><strong>Desvio padrão:</strong> ${r.desvioPadraoKmh.toFixed(2)} km/h</p>
-  <p><strong>Faixa contendo 95% das velocidades simuladas:</strong> 
+  <p><strong>Velocidade estimada:</strong> ${r.velocidadeMaisProvavelKmh.toFixed(2)} km/h</p>
+  <p><strong>Incerteza-padrão da velocidade:</strong> ${r.desvioPadraoKmh.toFixed(2)} km/h</p>
+  <p><strong>Intervalo de abrangência de 95%:</strong> 
   ${r.intervalo95Kmh[0].toFixed(2)} km/h a ${r.intervalo95Kmh[1].toFixed(2)} km/h</p>
   <p><strong>Gravidade local:</strong> ${r.gravidadeLocalMs2.toFixed(6)} m/s²</p>
   <p><strong>Simulações válidas:</strong> ${r.simulacoesValidas}</p>
@@ -941,9 +909,9 @@ let html = `
   <hr>
 
 <h3>Resultado arredondado para ${algSigResultado} algarismos significativos</h3>
-<p><strong>Velocidade mais provável:</strong> ${mediaSig} km/h</p>
-<p><strong>Desvio padrão:</strong> ${desvioSig} km/h</p>
-<p><strong>Faixa contendo dois desvios padrões (95%) das velocidades simuladas:</strong> 
+<p><strong>Velocidade estimada:</strong> ${mediaSig} km/h</p>
+<p><strong>Incerteza-padrão da velocidade:</strong> ${desvioSig} km/h</p>
+<p><strong>Intervalo de abrangência de 95%:</strong> 
 ${vMinSig} km/h a ${vMaxSig} km/h</p>
 `;
 
@@ -955,6 +923,8 @@ ${vMinSig} km/h a ${vMaxSig} km/h</p>
     r.intervalo95Ms[0],
     r.intervalo95Ms[1]
   );
+
+  return { params, algSigResultado, r };
 }
 
 </script>
