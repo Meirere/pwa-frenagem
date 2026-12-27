@@ -526,11 +526,65 @@ function gerarPDF() {
   paragrafo(
   "Referência: JCGM 101:2008, item 5.3.3, e VIM (JCGM 200:2012), itens 2.36 e 2.37."
   );
-  titulo("7. Fundamentação bibliográfica");
+  function referenciaLivro(autores, obra, publicacao) {
+  verificarPagina(25);
+  doc.setFontSize(10);
+  let x = 15;
 
-  paragrafo(
-  "O desenvolvimento desta ferramenta fundamentou-se nos estudos de mecânica clássica, reconstrução de colisões veiculares e tratamento de incertezas, tendo como referências as obras Reconstrução de colisões veiculares, de Wilson Toresan Junior e Nortthon Didyk (2ª ed., 2026); Fundamentos da teoria de erros, de José Henrique Vuolo (2ª ed., 1996); Dinâmica clássica de partículas e sistemas, de Stephen T. Thornton e Jerry B. Marion (2011); e Fundamentos de física, volume 1: Mecânica, de David Halliday, Robert Resnick e Jearl Walker (2006)."
-  );
+  const partes = [
+    [autores, "normal"],
+    [obra, "bold"],
+    [publicacao, "normal"]
+  ];
+
+  for (const [texto, estilo] of partes) {
+    doc.setFont("helvetica", estilo);
+
+    for (const palavra of texto.split(" ")) {
+      const largura = doc.getTextWidth(palavra);
+
+      if (x + largura > 195) {
+        y += 5;
+        verificarPagina(8);
+        x = 15;
+      }
+
+      doc.text(palavra, x, y);
+      x += largura + doc.getTextWidth(" ");
+    }
+  }
+
+  y += 10;
+}
+
+verificarPagina(45);
+titulo("7. Fundamentação bibliográfica");
+
+referenciaLivro(
+  "HALLIDAY, David; RESNICK, Robert; WALKER, Jearl.",
+  "Fundamentos de física:",
+  "mecânica. 7. ed. Rio de Janeiro: LTC, 2006. v. 1."
+);
+
+referenciaLivro(
+  "THORNTON, Stephen T.; MARION, Jerry B.",
+  "Dinâmica clássica de partículas e sistemas.",
+  "5. ed. São Paulo: Cengage Learning, 2011."
+);
+
+referenciaLivro(
+  "TORESAN JUNIOR, Wilson; DIDYK, Nortthon.",
+  "Reconstrução de colisões veiculares.",
+  "2. ed. Curitiba: Ed. dos Autores, 2026."
+);
+
+referenciaLivro(
+  "VUOLO, José Henrique.",
+  "Fundamentos da teoria de erros.",
+  "2. ed. São Paulo: Blucher, 1996."
+);
+
+
 
   doc.save("relatorio_velocidade_frenagem.pdf");
 }
